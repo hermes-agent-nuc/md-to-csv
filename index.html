@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markdown → CSV</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0d1117;color:#c9d1d9;height:100vh;display:flex;flex-direction:column}
+header{padding:16px 24px;border-bottom:1px solid #30363d;display:flex;align-items:center;gap:12px}
+header h1{font-size:18px;font-weight:600}
+header span{color:#8b949e;font-size:13px}
+main{flex:1;display:flex;gap:0;overflow:hidden}
+.panel{flex:1;display:flex;flex-direction:column;border-right:1px solid #30363d}
+.panel:last-child{border-right:0}
+.panel-header{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#161b22;border-bottom:1px solid #30363d;font-size:12px;color:#8b949e}
+textarea{flex:1;background:0 0;border:0;color:#c9d1d9;font-family:'JetBrains Mono','Fira Code','Cascadia Code',monospace;font-size:13px;line-height:1.6;padding:16px;resize:none;outline:0;tab-size:2;white-space:pre;overflow-wrap:normal;overflow-x:auto}
+#output{cursor:default;user-select:all}
+.copy-btn{background:0 0;border:1px solid #30363d;color:#8b949e;padding:3px 10px;border-radius:6px;font-size:11px;cursor:pointer;transition:all .15s}
+.copy-btn:hover{background:#21262d;color:#c9d1d9;border-color:#8b949e}
+.copy-btn.copied{background:#238636;border-color:#238636;color:#fff}
+#status{font-size:11px}
+@media(max-width:720px){main{flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+<h1>Markdown → CSV</h1>
+<span>Convertisseur de tableaux Markdown en CSV</span>
+</header>
+<main>
+<div class="panel">
+<div class="panel-header">
+<span>Markdown</span>
+<span id="status">collez votre tableau</span>
+</div>
+<textarea id="input" placeholder="| Header 1 | Header 2 |
+|----------|----------|
+| Cellule 1 | Cellule 2 |
+| Cellule 3 | Cellule 4 |"></textarea>
+</div>
+<div class="panel">
+<div class="panel-header">
+<button class="copy-btn" id="copyBtn">Copier</button>
+<button class="copy-btn" id="convertBtn">&rarr; Convertir</button>
+</div>
+<textarea id="output" readonly placeholder="CSV apparait ici"></textarea>
+</div>
+</main>
+<script>
+const $in=document.getElementById('input');
+const $out=document.getElementById('output');
+const $copy=document.getElementById('copyBtn');
+const $conv=document.getElementById('convertBtn');
+const $status=document.getElementById('status');
+
+function escapeCSV(cell){
+if(!cell)return'';
+let v=cell.replace(/\\n/g,'\n').replace(/\\t/g,'\t');
+if(v.includes(',')||v.includes('"')||v.includes('\n')){
+v=v.replace(/"/g,'""');
+v='"'+v+'"';
+}
+return v;
+}
+
+function convert(){
+const text=$in.value.trim();
+if(!text){$out.value='';$status.textContent='aucun contenu';return}
+const lines=text.split('\n').map(l=>l.trim()).filter(l=>l.startsWith('|'));
+if(lines.length<2){$out.value='';$status.textContent='tableau invalide';return}
+
+// Ignore separator line (---|---|---)
+const data=lines.filter(l=>!/^[-| :]+$/.test(l.replace(/\|/g,'')));
+if(data.length<1){$out.value='';$status.textContent='aucune donnee';return}
+
+const rows=data.map(l=>{
+let c=l.split('|');
+c=c.slice(1,-1); // remove leading/trailing empty from split
+return c.map(x=>x.trim());
+});
+const csv=rows.map(r=>r.map(escapeCSV).join(',')).join('\n');
+$out.value=csv;
+$status.textContent=data.length+' ligne'+(data.length>1?'s':'');
+}
+
+// Convert on button click, Ctrl+Enter, or paste
+$conv.addEventListener('click',convert);
+$in.addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='Enter')convert()});
+$in.addEventListener('input',()=>{$status.textContent='pret'});
+
+$copy.addEventListener('click',async()=>{
+if(!$out.value)return;
+try{
+await navigator.clipboard.writeText($out.value);
+$copy.textContent='Copie !';
+$copy.classList.add('copied');
+setTimeout(()=>{$copy.textContent='Copier';$copy.classList.remove('copied')},1500);
+}catch{
+$out.select();
+document.execCommand('copy');
+}
+});
+
+// Auto-convert on paste
+let pasteTimer;
+$in.addEventListener('paste',()=>{
+clearTimeout(pasteTimer);
+pasteTimer=setTimeout(convert,100);
+});
+
+// Example on empty load
+$in.value=`| Header 1 | Header 2 |
+|----------|----------|
+| Cellule 1 | Cellule 2 |
+| Cellule 3 | Cellule 4 |`;
+convert();
+</script>
+</body>
+</html>
